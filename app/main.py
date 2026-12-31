@@ -31,7 +31,10 @@ def _safe_member(info: zipfile.ZipInfo) -> bool:
     if any(part in ("", ".", "..") for part in parts):
         return False
     mode = info.external_attr >> 16
-    if stat.S_ISLNK(mode) or (mode and not (stat.S_ISREG(mode) or stat.S_ISDIR(mode))):
+    file_type = stat.S_IFMT(mode)
+    if file_type == stat.S_IFLNK or (
+        file_type and file_type not in (stat.S_IFREG, stat.S_IFDIR)
+    ):
         return False
     return True
 
