@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080d18">
+  <meta name="description" content="Convert compatible Minecraft Fabric mod resources into a Horizon .hmod content package.">
+  <title>Horizon Mod Converter</title>
+  <style>
+    :root{color-scheme:dark;--bg:#080d18;--panel:#101a2a;--line:#23354d;--text:#edf5ff;--muted:#9aacc2;--cyan:#55d9f5;--blue:#438cff;--green:#55d6a2}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#17324d 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.55 Inter,ui-sans-serif,system-ui,sans-serif;min-height:100vh}
+    .wrap{width:min(900px,calc(100% - 32px));margin:auto;padding:46px 0 64px}.brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.02em}.mark{width:38px;height:38px;border:1px solid #3b7897;border-radius:11px;display:grid;place-items:center;color:var(--cyan);font-size:20px;background:#10273a}
+    h1{font-size:clamp(34px,7vw,58px);line-height:1.04;letter-spacing:-.045em;margin:54px 0 16px}.glow{color:var(--cyan)}.lead{max-width:650px;color:var(--muted);font-size:17px}
+    .panel{margin-top:34px;padding:26px;border:1px solid var(--line);background:linear-gradient(145deg,#111e30,#0d1625);border-radius:18px;box-shadow:0 24px 80px #0005}
+    .drop{border:1.5px dashed #3d617d;border-radius:14px;padding:34px 18px;text-align:center;background:#0a1422;transition:.2s}.drop.over{border-color:var(--cyan);background:#10283a}
+    .upload-icon{font-size:30px;color:var(--cyan)}.drop strong{display:block;font-size:18px;margin:8px 0 3px}.muted{color:var(--muted);font-size:13px}
+    input[type=file]{display:none}.pick{display:inline-flex;margin-top:17px;padding:10px 18px;border-radius:9px;background:#173b59;border:1px solid #28658b;color:white;font-weight:700;cursor:pointer}
+    .filename{margin-top:14px;color:var(--cyan);overflow-wrap:anywhere}.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:20px}
+    button{border:0;border-radius:10px;padding:13px 20px;background:linear-gradient(100deg,#258fc4,#397bdf);color:white;font-size:15px;font-weight:800;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
+    .status{color:var(--muted);font-size:13px}.status.error{color:#ff9292}.status.good{color:var(--green)}
+    .report{display:none;margin-top:22px;border-top:1px solid var(--line);padding-top:20px}.report h2{font-size:18px;margin:0 0 12px}.stats{display:flex;gap:10px;flex-wrap:wrap}.stat{padding:10px 13px;background:#0a1422;border:1px solid var(--line);border-radius:9px;min-width:120px}.stat b{display:block;font-size:20px}.stat span{font-size:12px;color:var(--muted)}
+    ul{padding-left:20px;color:var(--muted);font-size:13px}li{margin:7px 0}.notice{margin-top:22px;padding:16px;border-left:3px solid #e3ad56;background:#241e15;color:#e6d4b7;border-radius:0 9px 9px 0;font-size:13px}
+    .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:22px}.step{border:1px solid var(--line);padding:16px;border-radius:12px;background:#0d1726}.step b{display:block;margin-bottom:4px}.step p{margin:0;color:var(--muted);font-size:13px}
+    footer{margin-top:36px;color:#6f8299;font-size:12px}a{color:var(--cyan)}
+    @media(max-width:620px){.wrap{padding-top:25px}.panel{padding:16px}.steps{grid-template-columns:1fr}h1{margin-top:42px}.drop{padding:28px 12px}}
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <div class="brand"><div class="mark">H</div><span>HORIZON <span class="glow">TOOLS</span></span></div>
+  <h1>Fabric JAR to<br><span class="glow">Horizon HMOD.</span></h1>
+  <p class="lead">Extract compatible resource and data files from a Fabric mod and package them as a Horizon content mod.</p>
+  <section class="panel">
+    <div class="drop" id="drop">
+      <div class="upload-icon">⇧</div>
+      <strong>Drop your Fabric mod here</strong>
+      <div class="muted">JAR files only · Maximum 100 MiB</div>
+      <label class="pick" for="file">Choose .jar file</label>
+      <input id="file" type="file" accept=".jar,application/java-archive">
+      <div class="filename" id="filename"></div>
+    </div>
+    <div class="actions">
+      <button id="convert" disabled>Convert to .hmod</button>
+      <span class="status" id="status">Choose a JAR to begin.</span>
+    </div>
+    <div class="report" id="report">
+      <h2>Conversion report</h2>
+      <div class="stats" id="stats"></div>
+      <ul id="warnings"></ul>
+    </div>
+  </section>
+  <div class="steps">
+    <div class="step"><b>01 · Upload</b><p>Select a Fabric JAR containing fabric.mod.json.</p></div>
+    <div class="step"><b>02 · Extract</b><p>Resource and data files are checked and packaged.</p></div>
+    <div class="step"><b>03 · Download</b><p>Get a Horizon .hmod content package.</p></div>
+  </div>
+  <div class="notice"><b>Important:</b> This does not convert Java code. Fabric entrypoints, classes, mixins and runtime behavior are excluded. JSON is syntax-checked, not guaranteed to match Horizon's data schemas. Run <code>cargo horizon-mod check</code> and review the result before use.</div>
+  <footer>Horizon Mod Converter · An independent community tool, not affiliated with the Horizon project.</footer>
+</main>
+<script>
+const input=document.querySelector('#file'),drop=document.querySelector('#drop'),button=document.querySelector('#convert'),status=document.querySelector('#status'),filename=document.querySelector('#filename'),report=document.querySelector('#report');
+let selected=null;
+function choose(file){selected=file||null;filename.textContent=selected?selected.name:'';button.disabled=!selected;status.className='status';status.textContent=selected?'Ready to convert.':'Choose a JAR to begin.';report.style.display='none'}
+input.addEventListener('change',()=>choose(input.files[0]));
+for(const event of ['dragenter','dragover'])drop.addEventListener(event,e=>{e.preventDefault();drop.classList.add('over')});
+for(const event of ['dragleave','drop'])drop.addEventListener(event,e=>{e.preventDefault();drop.classList.remove('over')});
+drop.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)choose(f)});
+button.addEventListener('click',async()=>{
+ if(!selected)return;
+ if(selected.size>100*1024*1024){status.className='status error';status.textContent='File exceeds 100 MiB.';return}
+ button.disabled=true;status.className='status';status.textContent='Inspecting JAR and building package…';
+ try{
+  const body=new FormData();body.append('file',selected);
+  const response=await fetch('/api/convert',{method:'POST',body});
+  if(!response.ok){let message='Conversion failed.';try{message=(await response.json()).detail||message}catch{}throw new Error(message)}
+  const blob=await response.blob(),encoded=response.headers.get('X-Conversion-Report');
+  const data=JSON.parse(atob(encoded||'e30='));
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=response.headers.get('X-Output-Filename')||data.mod_id+'.hmod';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  document.querySelector('#stats').innerHTML='<div class="stat"><b>'+data.files_copied+'</b><span>Files packaged</span></div><div class="stat"><b>'+data.files_skipped+'</b><span>Files skipped</span></div><div class="stat"><b>'+data.mod_id+'</b><span>Mod ID</span></div>';
+  const list=document.querySelector('#warnings');list.replaceChildren();for(const warning of data.warnings){const li=document.createElement('li');li.textContent=warning;list.appendChild(li)}
+  report.style.display='block';status.className='status good';status.textContent='Package created. Download should begin automatically.';
+ }catch(error){status.className='status error';status.textContent=error.message}
+ finally{button.disabled=!selected}
+});
+</script>
+</body>
+</html>
