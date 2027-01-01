@@ -5,7 +5,10 @@ import io
 import json
 import re
 import stat
+import subprocess
+import tempfile
 import zipfile
+from pathlib import Path
 from email.utils import formatdate
 from typing import Any
 
@@ -164,10 +167,9 @@ def convert_jar_bytes(raw: bytes, original_name: str) -> tuple[bytes, dict[str, 
         "files_skipped": skipped,
         "resource_bytes": total_copied,
         "warnings": [
-            "This is a resource/data package, not a Java-to-Rust code conversion.",
-            "Fabric Java classes, mixins, entrypoints, dependencies and runtime behavior are not included.",
-            "Copied JSON files were syntax-checked only; Horizon schema and in-game compatibility are not guaranteed.",
-            "Review the package with cargo horizon-mod check before installing it."
+            "Fabric Java classes, mixins, entrypoints, dependencies and runtime behavior are not converted.",
+            "The package must pass the official Horizon mod tool build and package check before download.",
+            "Passing the tool check does not guarantee that every Fabric resource/data format behaves identically in Horizon."
         ]
     }
     return output.getvalue(), report
@@ -184,6 +186,50 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+def build_horizon_mod(package: bytes, mod_id: str) -> tuple[bytes, str]:
+    """Build and validate a staged content mod with the official Horizon CLI."""
+    with tempfile.TemporaryDirectory(prefix="horizon-mod-") as temp:
+        project = Path(temp) / mod_id
+        project.mkdir()
+        with zipfile.ZipFile(io.BytesIO(package)) as archive:
+            archive.extractall(project)
+
+        try:
+            build = subprocess.run(
+                ["cargo-horizon-mod", "build"],
+                cwd=project,
+                capture_output=True,
+                text=True,
+                timeout=240,
+                check=False,
+            )
+        except FileNotFoundError:
+            raise RuntimeError("Official Horizon build tool is unavailable on this server.")
+        except subprocess.TimeoutExpired:
+            raise RuntimeError("Horizon build timed out. Try a smaller mod.")
+
+        build_log = (build.stdout + "\n" + build.stderr).strip()
+        if build.returncode != 0:
+            raise ValueError("Horizon build rejected this mod: " + build_log[-5000:])
+
+        output = project / "target" / "horizon-mod" / f"{mod_id}.hmod"
+        if not output.is_file():
+            raise RuntimeError("Horizon build finished but did not create the expected .hmod file.")
+
+        check = subprocess.run(
+            ["cargo-horizon-mod", "check", str(output)],
+            cwd=project,
+            capture_output=True,
+            text=True,
+            timeout=180,
+            check=False,
+        )
+        check_log = (check.stdout + "\n" + check.stderr).strip()
+        if check.returncode != 0:
+            raise ValueError("Horizon package check failed: " + check_log[-5000:])
+        return output.read_bytes(), (build_log + "\n" + check_log)[-6000:]
+
+
 @app.post("/api/convert")
 async def convert(file: UploadFile = File(...)) -> Response:
     filename = file.filename or "mod.jar"
@@ -193,8 +239,15 @@ async def convert(file: UploadFile = File(...)) -> Response:
     await file.close()
     try:
         package, report = convert_jar_bytes(raw, filename)
+        package, horizon_log = build_horizon_mod(package, report["mod_id"])
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=422, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+    report["build"] = "passed"
+    report["validator"] = "cargo horizon-mod build + check"
+    report["build_log"] = horizon_log
     encoded_report = base64.b64encode(json.dumps(report).encode()).decode()
     output_name = f"{report['mod_id']}.hmod"
     return Response(

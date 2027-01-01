@@ -29,7 +29,7 @@
 <main class="wrap">
   <div class="brand"><div class="mark">H</div><span>HORIZON <span class="glow">TOOLS</span></span></div>
   <h1>Fabric JAR to<br><span class="glow">Horizon HMOD.</span></h1>
-  <p class="lead">Extract compatible resource and data files from a Fabric mod and package them as a Horizon content mod.</p>
+  <p class="lead">Extract Fabric resources, then build and validate a Horizon content mod with the official Horizon tool.</p>
   <section class="panel">
     <div class="drop" id="drop">
       <div class="upload-icon">⇧</div>
@@ -51,10 +51,10 @@
   </section>
   <div class="steps">
     <div class="step"><b>01 · Upload</b><p>Select a Fabric JAR containing fabric.mod.json.</p></div>
-    <div class="step"><b>02 · Extract</b><p>Resource and data files are checked and packaged.</p></div>
-    <div class="step"><b>03 · Download</b><p>Get a Horizon .hmod content package.</p></div>
+    <div class="step"><b>02 · Extract</b><p>Resources are staged and checked by Horizon's official CLI.</p></div>
+    <div class="step"><b>03 · Download</b><p>Download only after the Horizon build and package check pass.</p></div>
   </div>
-  <div class="notice"><b>Important:</b> This does not convert Java code. Fabric entrypoints, classes, mixins and runtime behavior are excluded. JSON is syntax-checked, not guaranteed to match Horizon's data schemas. Run <code>cargo horizon-mod check</code> and review the result before use.</div>
+  <div class="notice"><b>Important:</b> This builds a real Horizon content package and runs the official Horizon validator. It does NOT translate Fabric Java classes, entrypoints, mixins, dependencies or runtime behavior into Rust/WASM. Only compatible resource/data files are carried over; unsupported Fabric formats can still behave differently in-game.</div>
   <footer>Horizon Mod Converter · An independent community tool, not affiliated with the Horizon project.</footer>
 </main>
 <script>
@@ -68,7 +68,7 @@ drop.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)choose(f)}
 button.addEventListener('click',async()=>{
  if(!selected)return;
  if(selected.size>100*1024*1024){status.className='status error';status.textContent='File exceeds 100 MiB.';return}
- button.disabled=true;status.className='status';status.textContent='Inspecting JAR and building package…';
+ button.disabled=true;status.className='status';status.textContent='Inspecting JAR, then running the official Horizon build and package check…';
  try{
   const body=new FormData();body.append('file',selected);
   const response=await fetch('/api/convert',{method:'POST',body});
@@ -77,8 +77,8 @@ button.addEventListener('click',async()=>{
   const data=JSON.parse(atob(encoded||'e30='));
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=response.headers.get('X-Output-Filename')||data.mod_id+'.hmod';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
   document.querySelector('#stats').innerHTML='<div class="stat"><b>'+data.files_copied+'</b><span>Files packaged</span></div><div class="stat"><b>'+data.files_skipped+'</b><span>Files skipped</span></div><div class="stat"><b>'+data.mod_id+'</b><span>Mod ID</span></div>';
-  const list=document.querySelector('#warnings');list.replaceChildren();for(const warning of data.warnings){const li=document.createElement('li');li.textContent=warning;list.appendChild(li)}
-  report.style.display='block';status.className='status good';status.textContent='Package created. Download should begin automatically.';
+  const list=document.querySelector('#warnings');list.replaceChildren();if(data.build) {const li=document.createElement('li');li.textContent='Official Horizon build and package validation: '+data.build;list.appendChild(li)}for(const warning of data.warnings){const li=document.createElement('li');li.textContent=warning;list.appendChild(li)}
+  report.style.display='block';status.className='status good';status.textContent='Horizon build and package check passed. Download should begin automatically.';
  }catch(error){status.className='status error';status.textContent=error.message}
  finally{button.disabled=!selected}
 });

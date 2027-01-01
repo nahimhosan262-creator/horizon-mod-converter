@@ -1,25 +1,28 @@
 # Horizon Mod Converter
 
-A web tool that extracts compatible resource/data files from Minecraft Fabric JARs and packages them as Horizon content-mod `.hmod` files.
+A web tool that extracts compatible resource/data files from Fabric JARs, then uses the official Horizon mod tool to build and validate a Horizon content-mod `.hmod`.
 
-## Current scope
+## What it does
 
-- Reads Fabric `fabric.mod.json` metadata.
-- Validates JAR/ZIP paths, duplicate entries, archive integrity, entry count, expanded size and compression ratio.
-- Copies files from `assets/` and `data/`.
-- Syntax-checks copied JSON files.
-- Writes a Horizon `horizon-mod.toml` manifest and creates a flat-layout `.hmod` ZIP.
-- Reports files skipped and important compatibility limitations.
+1. Validates the uploaded JAR and its `fabric.mod.json`.
+2. Safely stages files from `assets/` and `data/`.
+3. Runs `cargo-horizon-mod build` to create the actual Horizon package.
+4. Runs `cargo-horizon-mod check <file.hmod>` and only returns the package when both steps pass.
 
-## Important limitations
+The Docker image installs `cargo-horizon-mod` from the official `horizon-rust/horizon` repository during its build.
 
-This is **not** a Java-to-Rust or Java-to-WASM compiler. Fabric classes, entrypoints, mixins, Java dependencies and runtime behavior are excluded. Resource/data files are only carried into a Horizon package; JSON syntax validation does not prove that a file matches Horizon's supported schema or will work in-game. Review the output and run `cargo horizon-mod check <file.hmod>` using the official Horizon SDK before installation.
+## Important compatibility limits
 
-Horizon also documents `cargo horizon-mod use-jar` for referencing an original Fabric/NeoForge JAR as an external asset/data source. That workflow stages the JAR outside the mod package and does not run its Java code.
+This is a **Fabric resource/data importer**, not a Java-to-Rust/WASM compiler. Fabric classes, entrypoints, mixins, Java dependencies and runtime behavior are not translated. The official Horizon CLI checks the Horizon package structure and supported references, but it cannot prove that every Fabric-specific resource or data file behaves the same in-game. Unsupported formats may be rejected by the Horizon build/check or may need manual porting.
+
+For executable behavior, a mod must be rewritten against Horizon's `mod_api` in Rust and built as WebAssembly with the SDK pinned for the target Horizon build. Arbitrary Fabric Java bytecode cannot be automatically converted into a working WASM mod.
 
 ## Run locally
 
+Python 3.12+, Rust 1.95+, and the official mod tool are required:
+
 ```bash
+cargo install --locked --git https://github.com/horizon-rust/horizon cargo-horizon-mod
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -36,11 +39,12 @@ pytest -q
 
 ## Deploy
 
-The repository includes a Dockerfile and Render Blueprint (`render.yaml`). Create a new Render web service from this repository and deploy the Blueprint. The service exposes `/health` for health checks.
+The repository includes a Dockerfile and Render Blueprint (`render.yaml`). Render builds the official Horizon CLI into the image. The service exposes `/health` for health checks.
 
 ## Limits
 
 - Upload: 100 MiB
 - Expanded source archive: 300 MiB
 - Entries: 10,000
-- JSON: syntax validation only
+- Build timeout: 240 seconds
+- Package check timeout: 180 seconds
