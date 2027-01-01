@@ -196,7 +196,7 @@ def build_horizon_mod(package: bytes, mod_id: str) -> tuple[bytes, str]:
 
         try:
             build = subprocess.run(
-                ["cargo", "horizon-mod", "build"],
+                ["cargo-horizon-mod", "build"],
                 cwd=project,
                 capture_output=True,
                 text=True,
@@ -217,7 +217,7 @@ def build_horizon_mod(package: bytes, mod_id: str) -> tuple[bytes, str]:
             raise RuntimeError("Horizon build finished but did not create the expected .hmod file.")
 
         check = subprocess.run(
-            ["cargo", "horizon-mod", "check", str(output)],
+            ["cargo-horizon-mod", "check", str(output)],
             cwd=project,
             capture_output=True,
             text=True,
