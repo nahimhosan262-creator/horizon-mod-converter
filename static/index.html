@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#080d18">
-  <meta name="description" content="Convert compatible Minecraft Fabric mod resources into a Horizon .hmod content package.">
-  <title>Horizon Mod Converter</title>
+  <meta name="description" content="Build a Horizon WebAssembly mod package from compatible Fabric resources.">
+  <title>Fabric to Horizon WASM Builder</title>
   <style>
     :root{color-scheme:dark;--bg:#080d18;--panel:#101a2a;--line:#23354d;--text:#edf5ff;--muted:#9aacc2;--cyan:#55d9f5;--blue:#438cff;--green:#55d6a2}
     *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#17324d 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.55 Inter,ui-sans-serif,system-ui,sans-serif;min-height:100vh}
@@ -28,19 +28,19 @@
 <body>
 <main class="wrap">
   <div class="brand"><div class="mark">H</div><span>HORIZON <span class="glow">TOOLS</span></span></div>
-  <h1>Fabric JAR to<br><span class="glow">Horizon HMOD.</span></h1>
-  <p class="lead">Extract Fabric resources, then build and validate a Horizon content mod with the official Horizon tool.</p>
+  <h1>Fabric JAR to<br><span class="glow">Horizon WASM.</span></h1>
+  <p class="lead">Upload a Fabric JAR. The builder imports compatible resources, creates a Rust WASM project and compiles a Horizon .hmod package.</p>
   <section class="panel">
     <div class="drop" id="drop">
       <div class="upload-icon">⇧</div>
-      <strong>Drop your Fabric mod here</strong>
+      <strong>Drop your Fabric JAR here</strong>
       <div class="muted">JAR files only · Maximum 100 MiB</div>
       <label class="pick" for="file">Choose .jar file</label>
       <input id="file" type="file" accept=".jar,application/java-archive">
       <div class="filename" id="filename"></div>
     </div>
     <div class="actions">
-      <button id="convert" disabled>Convert to .hmod</button>
+      <button id="convert" disabled>Build WASM .hmod</button>
       <span class="status" id="status">Choose a JAR to begin.</span>
     </div>
     <div class="report" id="report">
@@ -51,10 +51,10 @@
   </section>
   <div class="steps">
     <div class="step"><b>01 · Upload</b><p>Select a Fabric JAR containing fabric.mod.json.</p></div>
-    <div class="step"><b>02 · Extract</b><p>Resources are staged and checked by Horizon's official CLI.</p></div>
-    <div class="step"><b>03 · Download</b><p>Download only after the Horizon build and package check pass.</p></div>
+    <div class="step"><b>02 · Import resources</b><p>Compatible assets and data are copied into the WASM project.</p></div>
+    <div class="step"><b>03 · Compile WASM</b><p>The official tool compiles mod.wasm and packs the .hmod file.</p></div>
   </div>
-  <div class="notice"><b>Important:</b> This builds a real Horizon content package and runs the official Horizon validator. It does NOT translate Fabric Java classes, entrypoints, mixins, dependencies or runtime behavior into Rust/WASM. Only compatible resource/data files are carried over; unsupported Fabric formats can still behave differently in-game.</div>
+  <div class="notice"><b>Important:</b> This creates a real Horizon WASM package: the official CLI generates a Rust WASM scaffold, imports compatible assets/data, compiles mod.wasm and checks the .hmod. It does NOT translate Fabric Java classes, mixins, entrypoints, dependencies or gameplay logic. Those features must be rewritten against Horizon mod_api. The downloaded file is .hmod (with mod.wasm inside), which is what Horizon installs.</div>
   <footer>Horizon Mod Converter · An independent community tool, not affiliated with the Horizon project.</footer>
 </main>
 <script>

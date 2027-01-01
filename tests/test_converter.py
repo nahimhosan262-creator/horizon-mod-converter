@@ -75,43 +75,51 @@ def test_rejects_invalid_mod_id():
 
 
 
-def test_official_horizon_build_and_check_are_required(monkeypatch):
+def test_official_wasm_build_and_check_are_required(monkeypatch):
     from pathlib import Path
     import subprocess
 
-    from app.main import build_horizon_mod
+    from app.main import build_horizon_wasm
 
     package, _ = convert_jar_bytes(make_jar(), "sample.jar")
     calls = []
 
     def fake_run(args, cwd, **kwargs):
         calls.append(args)
-        if args[-1] == "build":
-            output = Path(cwd) / "target" / "horizon-mod" / "sample_mod.hmod"
+        if args[:3] == ["cargo-horizon-mod", "new", "sample_mod"]:
+            (Path(cwd) / "sample_mod").mkdir()
+        elif args == ["cargo-horizon-mod", "build", "--wasm"]:
+            project = Path(cwd)
+            (project / "mod.wasm").write_bytes(b"\\0asm-test")
+            output = project / "target" / "horizon-mod" / "sample_mod.hmod"
             output.parent.mkdir(parents=True)
-            output.write_bytes(b"official-hmod")
+            output.write_bytes(b"official-wasm-hmod")
         return subprocess.CompletedProcess(args, 0, stdout="validated", stderr="")
 
     monkeypatch.setattr("app.main.subprocess.run", fake_run)
-    result, log = build_horizon_mod(package, "sample_mod")
+    result, log = build_horizon_wasm(package, "sample_mod")
 
-    assert result == b"official-hmod"
-    assert len(calls) == 2
-    assert calls[0] == ["cargo-horizon-mod", "build"]
-    assert calls[1][0:2] == ["cargo-horizon-mod", "check"]
+    assert result == b"official-wasm-hmod"
+    assert calls[0] == ["cargo-horizon-mod", "new", "sample_mod", "--template", "wasm"]
+    assert calls[1] == ["cargo-horizon-mod", "build", "--wasm"]
+    assert calls[2][0:2] == ["cargo-horizon-mod", "check"]
     assert "validated" in log
 
 
-def test_official_horizon_build_failure_is_not_downloaded(monkeypatch):
+def test_wasm_build_failure_is_not_downloaded(monkeypatch):
     import subprocess
 
-    from app.main import build_horizon_mod
+    from app.main import build_horizon_wasm
 
     package, _ = convert_jar_bytes(make_jar(), "sample.jar")
 
     def fake_run(args, cwd, **kwargs):
-        return subprocess.CompletedProcess(args, 1, stdout="", stderr="invalid manifest")
+        if args[1:2] == ["new"]:
+            from pathlib import Path
+            (Path(cwd) / "sample_mod").mkdir()
+            return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+        return subprocess.CompletedProcess(args, 1, stdout="", stderr="invalid wasm source")
 
     monkeypatch.setattr("app.main.subprocess.run", fake_run)
-    with pytest.raises(ValueError, match="Horizon build rejected"):
-        build_horizon_mod(package, "sample_mod")
+    with pytest.raises(ValueError, match="Horizon WASM build failed"):
+        build_horizon_wasm(package, "sample_mod")
