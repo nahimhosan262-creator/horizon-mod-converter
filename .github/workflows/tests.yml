@@ -16,3 +16,21 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
+
+  wasm-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libssl-dev
+      - name: Install official Horizon mod tool
+        run: cargo install --locked --git https://github.com/horizon-rust/horizon cargo-horizon-mod
+      - name: Generate WASM mod scaffold
+        run: cargo horizon-mod new ci_wasm_smoke --template wasm
+      - name: Build and validate actual WASM package
+        working-directory: ci_wasm_smoke
+        run: |
+          cargo horizon-mod build --wasm
+          test -s mod.wasm
+          cargo horizon-mod check target/horizon-mod/ci_wasm_smoke.hmod
